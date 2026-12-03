@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png?v=2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -88,7 +88,28 @@
           </div>
         </article>
 
-        <!-- 3. Istorie (History) -->
+        <!-- 3. Biserici (Churches - WebAssembly) -->
+        <article class="menu-card" id="card-action-churches" role="button" tabindex="0">
+          <div class="card-glow card-glow-gold"></div>
+          <div class="card-icon-wrap bg-gold">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+              <path d="M11 2h2v3h3v2h-3v2.35l5 3.13V21h-4v-5h-4v5H6v-8.52l5-3.13V7H8V5h3V2zm-3 11.63V19h2v-5h4v5h2v-5.37l-4-2.5-4 2.5z"/>
+            </svg>
+          </div>
+          <div class="card-content">
+            <div class="card-header-row">
+              <h2 class="card-title">Biserici & Lăcașuri de Cult</h2>
+              <span class="badge-pill badge-wasm">● Activ · WASM</span>
+            </div>
+            <p class="card-desc">Monumente istorice LMI, ctitorii din 1708–1860, calcul Pascal & Hramuri în WebAssembly și planificator optimizat de pelerinaj.</p>
+            <div class="card-footer-row">
+              <span class="card-action-hint">Deschide ghidul sacru</span>
+              <span class="card-arrow">→</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 4. Istorie (History) -->
         <article class="menu-card" id="card-action-history" role="button" tabindex="0">
           <div class="card-glow card-glow-amber"></div>
           <div class="card-icon-wrap bg-amber">
@@ -237,6 +258,114 @@
     </div>
   </section>
 
+  <!-- ==================== 2B. CHURCHES & SPIRITUAL HERITAGE SUBMENU (WASM) ==================== -->
+  <section id="view-churches-submenu" class="churches-submenu-view" hidden>
+    <div class="churches-container">
+      <header class="churches-nav glass">
+        <button id="btn-churches-back" class="chip" type="button" aria-label="Înapoi la Meniu Principal">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          <span>Meniu Principal</span>
+        </button>
+        <div class="churches-nav-title">
+          <span class="churches-nav-badge">☩ Protopopiatul Roșiorii de Vede</span>
+          <h2 class="churches-nav-heading">Biserici & Patrimoniu Sacru</h2>
+        </div>
+        <button id="btn-churches-open-map" class="chip chip-gold" type="button" title="Vezi pe Hartă">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
+          <span>Harta Sacră ⛪</span>
+        </button>
+      </header>
+
+      <div class="churches-hero glass">
+        <div class="churches-hero-content">
+          <span class="menu-eyebrow">☩ Motor WebAssembly 1.0 MVP · Hramuri & Pelerinaj</span>
+          <h1 class="churches-hero-title">Biserici & Lăcașuri de Cult din Roșiorii de Vede</h1>
+          <p class="churches-hero-desc">Descoperă bisericile monument istoric (LMI), ctitoriile vechi din secolele XVIII–XIX și vetrele medievale ale orașului. Filtrarea cu diacritice, calculul Pascal al hramurilor mobile și optimizarea traseului de pelerinaj rulează nativ în modulul <code>churches_engine.wasm</code>.</p>
+          <div class="churches-hero-stats">
+            <span class="stat-pill stat-pill-gold" id="churches-wasm-badge">⚡ WebAssembly Engine: se inițializează…</span>
+            <span class="stat-pill stat-pill-gold" id="churches-easter-badge">🕯️ Paștele Ortodox: calcul WASM…</span>
+            <span class="stat-pill stat-pill-gold">🏛️ 3 Monumente LMI + 1 Sit RAN</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- WASM Pilgrimage Route Planner -->
+      <section class="pilgrimage-panel glass" id="churches-pilgrimage-panel">
+        <div class="pilgrimage-header">
+          <div>
+            <span class="pilgrimage-eyebrow">🧭 Optimizator Traseu 2-opt în WebAssembly</span>
+            <h3 class="pilgrimage-title">Planificator Traseu de Pelerinaj</h3>
+            <p class="pilgrimage-sub">Alege lăcașurile dorite (sau selectează manual din carduri) și lasă motorul WebAssembly să calculeze ruta pietonală minimă.</p>
+          </div>
+          <div class="pilgrimage-controls-row">
+            <select id="pilgrimage-preset" class="pilgrimage-select" aria-label="Preset pelerinaj">
+              <option value="all">Toate lăcașurile (10 repere)</option>
+              <option value="monuments">Monumente Istorice (LMI & RAN)</option>
+              <option value="ctitorii">Ctitorii sec. XVIII–XIX</option>
+              <option value="selected">Selecția mea manuală</option>
+            </select>
+            <button id="btn-plan-pilgrimage" class="btn primary pilgrimage-run-btn" type="button">
+              ☩ Calculează Traseu (WASM)
+            </button>
+          </div>
+        </div>
+        <div id="pilgrimage-output" class="pilgrimage-output" hidden></div>
+      </section>
+
+      <!-- Controls: search, sort & filters -->
+      <div class="churches-controls glass">
+        <div class="churches-search-row">
+          <div class="churches-search-wrap">
+            <svg viewBox="0 0 24 24" width="18" height="18" class="search-ico"><path fill="currentColor" d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5Zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z"/></svg>
+            <input id="churches-search" type="search" placeholder="Caută biserică, hram, ctitor, cod LMI sau stradă (WASM)..." autocomplete="off" />
+          </div>
+          <select id="churches-sort" class="churches-sort-select" aria-label="Sortare biserici">
+            <option value="smart">Ordine inteligentă / Distanță</option>
+            <option value="hram">Următorul Hram (WASM)</option>
+            <option value="age">Vechime (Cel mai vechi)</option>
+            <option value="liturgy">Slujbe & Program acum</option>
+          </select>
+        </div>
+        <div class="churches-filters" id="churches-filters" role="tablist"></div>
+      </div>
+
+      <!-- Churches Grid -->
+      <div class="churches-grid" id="churches-grid"></div>
+
+      <!-- Sacred Chronicle Section -->
+      <section class="churches-history-section glass">
+        <div class="section-header-row">
+          <div class="sacred-monogram">☩</div>
+          <div>
+            <h3 class="section-heading">Cronica Spirituală a Municipiului Roșiorii de Vede</h3>
+            <p class="section-subheading">Episcopia Alexandriei și Teleormanului · Protoieria Roșiorii de Vede & Ctitorii seculari</p>
+          </div>
+        </div>
+        <div class="history-cards-grid">
+          <article class="history-card history-card-gold">
+            <div class="history-badge">Patrimoniu Eclezial & Protoierie</div>
+            <h4>Protopopiatul Roșiorii de Vede</h4>
+            <p>Sub îndrumarea Episcopiei Alexandriei și Teleormanului, Protoieria Roșiorii de Vede păstorește zeci de parohii din centrul și nordul județului, continuând moștenirea spirituală a vechiului târg atestat din 1385 și reorganizarea din 1910 sub protoiereul Teodor Perețeanu.</p>
+          </article>
+          <article class="history-card history-card-gold">
+            <div class="history-badge">Ctitori & Familii Boierești</div>
+            <h4>Vornicul Șerban Cantacuzino, Butculescu & Depărățeanu</h4>
+            <p>Vatra Bisericii Sf. Spiridon (1708), ansamblul Serdăreasa ridicat de familia serdarului Marin Butculescu (1832–1835) și numeroasele ctitorii ale slugerului Sandu Depărățeanu (1818–1860) au modelat profilul sacru și arhitectural al orașului.</p>
+          </article>
+          <article class="history-card history-card-gold">
+            <div class="history-badge">Computus Pascal în WebAssembly</div>
+            <h4>Calculul Hramurilor Mobile (Meeus WASM)</h4>
+            <p id="churches-pascha-card-text">Motorul <code>churches_engine.wasm</code> calculează automat data Paștelui Ortodox și zilele rămase până la hramurile mobile precum Sâmbăta Sf. Teodor (Paște − 43 zile) și Sfânta Treime (Paște + 50 zile).</p>
+          </article>
+        </div>
+      </section>
+
+      <footer class="menu-footer">
+        <p>Roșiori Map &copy; 2026 · Biserici & Lăcașuri de Cult din Roșiorii de Vede · Motor WebAssembly</p>
+      </footer>
+    </div>
+  </section>
+
   <!-- ==================== 3. EMPTY / BLANK SECTION VIEW ==================== -->
   <section id="view-empty-section" class="empty-section-view" hidden>
     <div class="empty-section-container">
@@ -295,6 +424,12 @@
           </svg>
           <span>Parcuri</span>
         </button>
+        <button id="btn-top-churches" class="chip chip-churches" type="button" aria-label="Biserici & Lăcașuri de Cult" title="Deschide Biserici (WASM)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <path d="M11 2h2v3h3v2h-3v2.35l5 3.13V21h-4v-5h-4v5H6v-8.52l5-3.13V7H8V5h3V2z"/>
+          </svg>
+          <span>Biserici</span>
+        </button>
         <button id="btn-my-res" class="chip" type="button" aria-label="Rezervările mele">
           <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14v10ZM7 12h5v5H7z"/></svg>
           <span>Rezervările mele</span>
@@ -316,7 +451,10 @@
             <span>🍽️ Restaurante</span>
           </button>
           <button class="mode-tab" id="btn-mode-parks" type="button" role="tab" aria-selected="false">
-            <span>🌳 Parcuri & Agrement</span>
+            <span>🌳 Parcuri</span>
+          </button>
+          <button class="mode-tab" id="btn-mode-churches" type="button" role="tab" aria-selected="false">
+            <span>⛪ Biserici</span>
           </button>
         </div>
         <div class="search-wrap">
@@ -337,6 +475,13 @@
         <div class="map-brand-badge glass" id="map-brand-badge" title="Roșiori de Vede">
           <img src="icons/icon.svg?v=2" alt="Roșiori Map Icon" width="28" height="28" class="map-badge-img" />
           <span class="map-badge-label">Roșiori de Vede</span>
+        </div>
+        <div class="map-pilgrimage-banner glass" id="map-pilgrimage-banner" hidden>
+          <div class="map-pilgrimage-info" id="map-pilgrimage-info"></div>
+          <div class="map-pilgrimage-actions">
+            <button type="button" class="chip chip-gold" id="btn-map-pilgrimage-nav">🧭 GPS</button>
+            <button type="button" class="chip" id="btn-map-pilgrimage-clear">✕</button>
+          </div>
         </div>
         <button id="btn-locate" class="fab" type="button" aria-label="Locația mea">
           <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 3h-2.1A7 7 0 0 0 13 5.1V3h-2v2.1A7 7 0 0 0 5.1 11H3v2h2.1a7 7 0 0 0 5.9 5.9V21h2v-2.1a7 7 0 0 0 5.9-5.9H21v-2Zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/></svg>
@@ -362,6 +507,7 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="config.js"></script>
+  <script src="wasm/churches-wasm.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

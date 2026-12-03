@@ -89,6 +89,10 @@ jobs:
         run: |
           yes | sdkmanager --licenses || true
 
+      - name: Compile & Verify Churches WebAssembly Engine
+        run: |
+          python3 web/wasm/wat_compiler.py web/wasm/churches_engine.wat web/public/wasm/churches_engine.wasm
+
       - name: Grant Execute Permission to Gradlew
         run: chmod +x gradlew
 

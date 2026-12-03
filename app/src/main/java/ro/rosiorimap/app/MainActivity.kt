@@ -6,12 +6,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -25,6 +23,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.webkit.WebViewAssetLoader
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import ro.rosiorimap.app.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
@@ -59,8 +58,75 @@ class MainActivity : AppCompatActivity() {
         setupWebView()
         setupBackNavigation()
 
-        // Load local bundled web application
-        binding.webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+        // Load local bundled web application (preserving shortcut/deep-link hash if present)
+        val initialHash = extractTargetHash(intent)
+        val startUrl = if (initialHash != null) {
+            "https://appassets.androidplatform.net/assets/index.html#$initialHash"
+        } else {
+            "https://appassets.androidplatform.net/assets/index.html"
+        }
+        binding.webView.loadUrl(startUrl)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val targetHash = extractTargetHash(intent) ?: return
+        navigateWebViewToHash(targetHash)
+    }
+
+    private fun extractTargetHash(intent: Intent?): String? {
+        if (intent == null) return null
+        val extraView = intent.getStringExtra("initial_view")?.trim()
+        if (!extraView.isNullOrEmpty()) {
+            return when (extraView) {
+                "restaurants" -> "map"
+                else -> extraView
+            }
+        }
+        val data = intent.data ?: return null
+        if (data.scheme == "rosiorimap") {
+            val host = data.host.orEmpty()
+            val seg = data.pathSegments.firstOrNull().orEmpty()
+            return when {
+                host == "view" && seg.isNotEmpty() -> seg
+                host == "churches" -> "churches"
+                host == "parks" -> "parks"
+                host == "church" && seg.isNotEmpty() -> "church-$seg"
+                host == "park" && seg.isNotEmpty() -> "park-$seg"
+                host == "map" -> "map"
+                else -> null
+            }
+        }
+        return null
+    }
+
+    private fun navigateWebViewToHash(targetHash: String) {
+        val escaped = targetHash.replace("'", "")
+        val script = when {
+            escaped == "churches" || escaped == "parks" ->
+                "window.showView && window.showView('$escaped');"
+            escaped == "map" ->
+                "window.showView && window.showView('map', null, 'restaurants');"
+            escaped.startsWith("church-") ->
+                "window.showView && window.showView('map', '$escaped', 'churches');"
+            escaped.startsWith("park-") ->
+                "window.showView && window.showView('map', '${escaped.removePrefix("park-")}', 'parks');"
+            else ->
+                "window.showView && window.showView('menu');"
+        }
+        binding.webView.evaluateJavascript(script, null)
+    }
+
+    fun setSwipeRefreshEnabled(enabled: Boolean) {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                binding.swipeRefreshLayout.isEnabled = enabled
+                if (!enabled) {
+                    binding.swipeRefreshLayout.isRefreshing = false
+                }
+            }
+        }
     }
 
     private fun setupSwipeRefresh() {
@@ -71,6 +137,9 @@ class MainActivity : AppCompatActivity() {
         binding.swipeRefreshLayout.setProgressBackgroundColorSchemeColor(
             ContextCompat.getColor(this, R.color.surface_dark)
         )
+        binding.swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
+            binding.webView.scrollY > 0
+        }
         binding.swipeRefreshLayout.setOnRefreshListener {
             binding.webView.reload()
         }
@@ -104,7 +173,23 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest
             ): WebResourceResponse? {
-                return assetLoader.shouldInterceptRequest(request.url)
+                val response = assetLoader.shouldInterceptRequest(request.url) ?: return null
+                val path = request.url.path.orEmpty().lowercase()
+                if (path.endsWith(".wasm")) {
+                    // Android WebViewAssetLoader often falls back to application/octet-stream on .wasm;
+                    // WebAssembly.instantiateStreaming strictly requires application/wasm.
+                    response.mimeType = "application/wasm"
+                    response.encoding = null
+                    val headers = response.responseHeaders?.toMutableMap() ?: mutableMapOf()
+                    headers["Cross-Origin-Resource-Policy"] = "same-origin"
+                    headers["Cache-Control"] = "no-cache"
+                    response.responseHeaders = headers
+                } else if (path.endsWith(".json") && response.mimeType.isNullOrBlank()) {
+                    response.mimeType = "application/json"
+                } else if (path.endsWith(".svg") && response.mimeType.isNullOrBlank()) {
+                    response.mimeType = "image/svg+xml"
+                }
+                return response
             }
 
             override fun shouldOverrideUrlLoading(
@@ -230,6 +315,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.menu_churches -> {
+                binding.webView.evaluateJavascript(
+                    "window.showView && window.showView('churches');",
+                    null
+                )
+                true
+            }
             R.id.menu_parks -> {
                 binding.webView.evaluateJavascript(
                     "window.showView && window.showView('parks');",

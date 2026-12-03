@@ -16,6 +16,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const RESTAURANTS_FILE = path.join(PUBLIC_DIR, 'data', 'restaurants.json');
 const PARKS_FILE = path.join(PUBLIC_DIR, 'data', 'parks.json');
+const CHURCHES_FILE = path.join(PUBLIC_DIR, 'data', 'churches.json');
 const RES_FILE = path.join(DATA_DIR, 'reservations.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -25,6 +26,9 @@ const byId = new Map(restaurants.map((r) => [r.id, r]));
 
 let parks = [];
 try { parks = JSON.parse(fs.readFileSync(PARKS_FILE, 'utf8')); } catch { parks = []; }
+
+let churches = [];
+try { churches = JSON.parse(fs.readFileSync(CHURCHES_FILE, 'utf8')); } catch { churches = []; }
 
 let reservations = [];
 try { reservations = JSON.parse(fs.readFileSync(RES_FILE, 'utf8')); } catch { reservations = []; }
@@ -44,6 +48,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
 };
 
 function send(res, code, body, headers = {}) {
@@ -103,6 +108,7 @@ async function api(req, res, url) {
 
   if (parts[1] === 'restaurants' && parts.length === 2 && m === 'GET') return send(res, 200, restaurants);
   if (parts[1] === 'parks' && parts.length === 2 && m === 'GET') return send(res, 200, parks);
+  if (parts[1] === 'churches' && parts.length === 2 && m === 'GET') return send(res, 200, churches);
 
   if (parts[1] === 'restaurants' && parts[3] === 'availability' && m === 'GET') {
     const r = byId.get(parts[2]); const date = url.searchParams.get('date');

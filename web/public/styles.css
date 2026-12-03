@@ -1598,3 +1598,602 @@ input, select, textarea { font: inherit; color: inherit; }
   }
 }
 
+/* ========================================================
+   CHURCHES & SPIRITUAL HERITAGE (WASM) STYLES
+   ======================================================== */
+.card-glow-gold { background: radial-gradient(circle, #e5c07b 0%, transparent 70%); }
+.bg-gold { background: linear-gradient(135deg, #b45309, #e5c07b); color: #050a16; }
+
+.badge-wasm {
+  background: rgba(229, 192, 123, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(229, 192, 123, 0.4);
+}
+
+.chip-churches {
+  background: rgba(229, 192, 123, 0.15) !important;
+  border-color: rgba(229, 192, 123, 0.38) !important;
+  color: #fde68a !important;
+}
+
+.chip-churches:hover {
+  background: rgba(229, 192, 123, 0.28) !important;
+  transform: translateY(-1px);
+}
+
+.chip-gold {
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.32), rgba(229, 192, 123, 0.28)) !important;
+  border-color: rgba(229, 192, 123, 0.55) !important;
+  color: #fef3c7 !important;
+  font-weight: 600;
+}
+
+.chip-gold:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(229, 192, 123, 0.3);
+}
+
+.churches-submenu-view {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg);
+  animation: fadeIn 0.25s ease;
+}
+
+.churches-submenu-view[hidden] {
+  display: none !important;
+}
+
+.churches-container {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: calc(18px + var(--safe-top)) 20px calc(48px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.churches-nav {
+  border-radius: var(--radius);
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: var(--shadow);
+}
+
+.churches-nav-title {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.churches-nav-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--accent);
+}
+
+.churches-nav-heading {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.churches-hero {
+  border-radius: 24px;
+  padding: 28px;
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(229, 192, 123, 0.28);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.38) 0%, var(--surface) 58%, rgba(217, 119, 6, 0.14) 100%);
+}
+
+.churches-hero-title {
+  margin: 4px 0 8px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  background: linear-gradient(90deg, #ffffff 0%, #fde68a 55%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.churches-hero-desc {
+  margin: 0 0 16px;
+  font-size: 0.91rem;
+  color: var(--muted);
+  max-width: 840px;
+  line-height: 1.55;
+}
+
+.churches-hero-desc code {
+  color: #fde68a;
+  background: rgba(229, 192, 123, 0.12);
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.84em;
+}
+
+.churches-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.stat-pill-gold {
+  background: rgba(229, 192, 123, 0.12) !important;
+  color: #fde68a !important;
+  border-color: rgba(229, 192, 123, 0.32) !important;
+}
+
+/* Pilgrimage Planner */
+.pilgrimage-panel {
+  border-radius: 22px;
+  padding: 20px 22px;
+  border: 1px solid rgba(229, 192, 123, 0.28);
+  box-shadow: var(--shadow);
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(30, 58, 138, 0.24));
+}
+
+.pilgrimage-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.pilgrimage-eyebrow {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--accent);
+}
+
+.pilgrimage-title {
+  margin: 2px 0 4px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.pilgrimage-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  max-width: 560px;
+}
+
+.pilgrimage-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.pilgrimage-select,
+.churches-sort-select {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(5, 10, 22, 0.78);
+  color: var(--text);
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.pilgrimage-select:focus,
+.churches-sort-select:focus {
+  border-color: var(--accent);
+}
+
+.pilgrimage-run-btn {
+  grid-column: auto !important;
+  padding: 10px 18px !important;
+  font-size: 0.9rem !important;
+  background: linear-gradient(135deg, #b45309 0%, #d97706 50%, #e5c07b 100%) !important;
+  color: #050a16 !important;
+  font-weight: 700 !important;
+}
+
+.pilgrimage-output {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(229, 192, 123, 0.2);
+}
+
+.pilgrimage-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.pilgrimage-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pilgrimage-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.pilgrimage-step-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(229, 192, 123, 0.18);
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.pilgrimage-step-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.pilgrimage-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #b45309, #e5c07b);
+  color: #050a16;
+  font-weight: 800;
+  font-size: 0.8rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.pilgrimage-step-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pilgrimage-step-meta {
+  font-size: 0.74rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.pilgrimage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pilgrimage-actions .btn {
+  padding: 9px 14px;
+  font-size: 0.82rem;
+}
+
+/* Controls & Grid */
+.churches-controls {
+  border-radius: 20px;
+  padding: 16px 20px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.churches-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.churches-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+}
+
+.churches-search-wrap .search-ico {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.churches-search-wrap input {
+  width: 100%;
+  padding: 11px 14px 11px 42px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.churches-search-wrap input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(229, 192, 123, 0.2);
+}
+
+.churches-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.church-filter-btn {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition: all 0.18s ease;
+}
+
+.church-filter-btn:hover {
+  border-color: var(--accent);
+  background: rgba(229, 192, 123, 0.12);
+}
+
+.church-filter-btn.active {
+  background: linear-gradient(135deg, #b45309, #e5c07b);
+  color: #050a16;
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(229, 192, 123, 0.35);
+}
+
+.churches-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 18px;
+}
+
+.church-card {
+  border-radius: 20px;
+  padding: 20px;
+  background: var(--surface);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.22s ease, border-color 0.22s ease;
+}
+
+.church-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(229, 192, 123, 0.45);
+}
+
+.church-card-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #1e3a8a, #b45309);
+  border: 1px solid rgba(229, 192, 123, 0.45);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  flex-shrink: 0;
+  box-shadow: 0 8px 18px -4px rgba(30, 58, 138, 0.55);
+}
+
+.church-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #fde68a;
+  background: rgba(229, 192, 123, 0.14);
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(229, 192, 123, 0.3);
+}
+
+.church-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.church-status-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.church-status-pill.liturgy {
+  background: rgba(229, 192, 123, 0.2);
+  color: #fde68a;
+  border-color: rgba(229, 192, 123, 0.45);
+}
+
+.church-status-pill.open {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.church-status-pill.closed {
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--muted);
+}
+
+.church-hram-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  border: 1px solid rgba(96, 165, 250, 0.3);
+}
+
+.church-select-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--accent);
+  cursor: pointer;
+  margin-bottom: 10px;
+  user-select: none;
+}
+
+.church-select-toggle input {
+  accent-color: #e5c07b;
+  width: 15px;
+  height: 15px;
+}
+
+.churches-history-section {
+  border-radius: 22px;
+  padding: 24px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+
+.history-card-gold {
+  border-color: rgba(229, 192, 123, 0.2) !important;
+}
+
+/* Map Mode Toggle & Gold Church Pins */
+#btn-mode-churches.active {
+  color: #fde68a;
+  border-color: rgba(229, 192, 123, 0.42);
+}
+
+.pin.pin-church {
+  background: linear-gradient(135deg, #1e3a8a 0%, #b45309 55%, #e5c07b 100%) !important;
+  border: 2px solid #fef3c7 !important;
+  box-shadow: 0 8px 20px -4px rgba(180, 83, 9, 0.75) !important;
+}
+
+.pin.pin-church.active {
+  transform: rotate(-45deg) scale(1.28) !important;
+  box-shadow: 0 0 0 7px rgba(229, 192, 123, 0.48) !important;
+}
+
+.pilgrimage-stop-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #e5c07b;
+  color: #050a16;
+  border: 2px solid #050a16;
+  font-weight: 800;
+  font-size: 0.78rem;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+}
+
+.map-pilgrimage-banner {
+  position: absolute;
+  top: calc(136px + var(--safe-top));
+  right: 14px;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(229, 192, 123, 0.45);
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.75);
+  max-width: min(360px, calc(100vw - 28px));
+}
+
+.map-pilgrimage-banner[hidden] {
+  display: none !important;
+}
+
+.map-pilgrimage-info {
+  font-size: 0.78rem;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.map-pilgrimage-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hero-church {
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.6) 0%, rgba(180, 83, 9, 0.32) 100%) !important;
+  border-bottom: 1px solid rgba(229, 192, 123, 0.32) !important;
+}
+
+.church-history-text {
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--text);
+  background: rgba(229, 192, 123, 0.06);
+  border-left: 3px solid #e5c07b;
+  padding: 12px 14px;
+  border-radius: 0 10px 10px 0;
+}
+
+.tag-gold {
+  background: rgba(229, 192, 123, 0.14) !important;
+  border-color: rgba(229, 192, 123, 0.35) !important;
+  color: #fde68a !important;
+}
+
+@media (max-width: 760px) {
+  .churches-grid {
+    grid-template-columns: 1fr;
+  }
+  .churches-hero {
+    padding: 20px 16px;
+  }
+  .churches-hero-title {
+    font-size: 1.35rem;
+  }
+  .churches-nav {
+    padding: 10px 12px;
+  }
+  .mode-tab {
+    font-size: 0.75rem;
+    padding: 7px 6px;
+  }
+  .map-pilgrimage-banner {
+    top: calc(74px + var(--safe-top));
+    left: 10px;
+    right: 10px;
+    max-width: none;
+    justify-content: space-between;
+  }
+}
+
+
