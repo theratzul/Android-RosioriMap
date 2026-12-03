@@ -2,6 +2,10 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/menu_churches"
+        android:title="@string/menu_churches"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_parks"
         android:title="@string/menu_parks"
         app:showAsAction="never" />

@@ -25,20 +25,47 @@
     balci: '🎡'
   };
 
+  const CHURCH_TYPES = {
+    all: 'Toate',
+    monument: 'Monumente LMI',
+    ctitorie: 'Ctitorii Istorice',
+    parohie: 'Parohii Active',
+    catedrala: 'Biserică Centrală',
+    arheologic: 'Patrimoniu RAN'
+  };
+  const CHURCH_EMOJI = {
+    monument: '☦️',
+    ctitorie: '⛪',
+    parohie: '🕊️',
+    catedrala: '⛪',
+    arheologic: '🏛️'
+  };
+
   const state = {
     restaurants: [],
     parks: [],
-    mode: 'restaurants', // 'restaurants' | 'parks'
+    churches: [],
+    mode: 'restaurants', // 'restaurants' | 'parks' | 'churches'
     filter: 'all',
     parksFilter: 'all',
+    churchesFilter: 'all',
     submenuFilter: 'all',
+    churchesSubFilter: 'all',
+    churchesSort: 'smart',
     query: '',
     parksQuery: '',
+    churchesQuery: '',
     submenuQuery: '',
+    churchesSubQuery: '',
     activeId: null,
     activeParkId: null,
+    activeChurchId: null,
     markers: new Map(),
     parkMarkers: new Map(),
+    churchMarkers: new Map(),
+    pilgrimageSelectedIds: new Set(),
+    pilgrimageRoute: null,
+    pilgrimageLayerGroup: null,
     userMarker: null,
     userPos: null
   };
@@ -79,12 +106,22 @@
 
   const api = {
     async restaurants() {
-      try { return await http('/api/restaurants'); }
-      catch { const r = await fetch('data/restaurants.json'); return r.json(); }
+      if (!isLocalMode()) {
+        try { return await http('/api/restaurants'); } catch {}
+      }
+      const r = await fetch('data/restaurants.json'); return r.json();
     },
     async parks() {
-      try { return await http('/api/parks'); }
-      catch { const r = await fetch('data/parks.json'); return r.json(); }
+      if (!isLocalMode()) {
+        try { return await http('/api/parks'); } catch {}
+      }
+      const r = await fetch('data/parks.json'); return r.json();
+    },
+    async churches() {
+      if (!isLocalMode()) {
+        try { return await http('/api/churches'); } catch {}
+      }
+      const r = await fetch('data/churches.json'); return r.json();
     },
     async availability(r, date) {
       if (isLocalMode()) return localSlots(r, date);
@@ -164,6 +201,72 @@
     navigate: (lat, lng, label) => {
       if (window.Android?.openMapNavigation) { window.Android.openMapNavigation(lat, lng, label); }
       else { window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank', 'noopener'); }
+    },
+    haptic: () => {
+      try { window.Android?.hapticTick?.(); } catch {}
+    },
+    setSwipeRefresh: (enabled) => {
+      try { window.Android?.setSwipeRefreshEnabled?.(Boolean(enabled)); } catch {}
+    },
+    getPlatformInfo: () => {
+      try {
+        if (window.Android?.getPlatformInfo) {
+          return JSON.parse(window.Android.getPlatformInfo());
+        }
+      } catch {}
+      return null;
+    },
+    openPilgrimageRoute: (startLat, startLng, stops) => {
+      if (!stops || !stops.length) return;
+      const last = stops[stops.length - 1].church;
+      const mid = stops.slice(0, -1).map((s) => `${s.church.lat},${s.church.lng}`);
+      if (window.Android?.openPilgrimageRoute) {
+        window.Android.openPilgrimageRoute(
+          Number(startLat),
+          Number(startLng),
+          mid.join('|'),
+          Number(last.lat),
+          Number(last.lng),
+          last.name
+        );
+        return;
+      }
+      const wpParam = mid.length ? `&waypoints=${encodeURIComponent(mid.join('|'))}` : '';
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${startLat},${startLng}&destination=${last.lat},${last.lng}${wpParam}&travelmode=walking`;
+      window.open(url, '_blank', 'noopener');
+    },
+    addToCalendar: ({ title, description, location, startDate, endDate }) => {
+      const startMs = startDate.getTime();
+      const endMs = endDate.getTime();
+      if (window.Android?.addChurchEventToCalendar) {
+        window.Android.addChurchEventToCalendar(title, description, location, startMs, endMs);
+        return;
+      }
+      const toIcsUtc = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+      const cleanIcs = (s) => String(s || '').replace(/[\r\n]+/g, '\\n').replace(/[,;]/g, '\\$&');
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Rosiori Map//Churches WASM//RO',
+        'BEGIN:VEVENT',
+        `UID:${Date.now()}@rosiorimap.ro`,
+        `DTSTAMP:${toIcsUtc(new Date())}`,
+        `DTSTART:${toIcsUtc(startDate)}`,
+        `DTEND:${toIcsUtc(endDate)}`,
+        `SUMMARY:${cleanIcs(title)}`,
+        `DESCRIPTION:${cleanIcs(description)}`,
+        `LOCATION:${cleanIcs(location)}`,
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 250);
+      toast('📅 Eveniment descărcat (.ics)');
     }
   };
 
@@ -225,6 +328,15 @@
     });
   }
 
+  function churchPinIcon(c, active) {
+    return L.divIcon({
+      className: '',
+      iconSize: [42, 42],
+      iconAnchor: [21, 42],
+      html: `<div class="pin pin-church${active ? ' active' : ''}"><span>${c.emoji || CHURCH_EMOJI[c.category] || '⛪'}</span></div>`
+    });
+  }
+
   function renderMarkers(list) {
     const ids = new Set(list.map((r) => r.id));
     state.markers.forEach((m, id) => { if (!ids.has(id)) { map.removeLayer(m); state.markers.delete(id); } });
@@ -262,6 +374,29 @@
     });
   }
 
+  function renderChurchMarkers(list) {
+    const ids = new Set(list.map((c) => c.id));
+    state.churchMarkers.forEach((m, id) => {
+      if (!ids.has(id)) {
+        map.removeLayer(m);
+        state.churchMarkers.delete(id);
+      }
+    });
+    list.forEach((c) => {
+      if (state.churchMarkers.has(c.id)) return;
+      const m = L.marker([c.lat, c.lng], {
+        icon: churchPinIcon(c, false),
+        title: c.name,
+        riseOnHover: true
+      }).addTo(map);
+      m.on('click', () => {
+        setMode('churches');
+        openChurch(c.id);
+      });
+      state.churchMarkers.set(c.id, m);
+    });
+  }
+
   function setActiveMarker(id) {
     state.markers.forEach((m, mid) => {
       const r = state.restaurants.find((x) => x.id === mid);
@@ -276,6 +411,64 @@
       if (p) m.setIcon(parkPinIcon(p, mid === id));
       m.setZIndexOffset(mid === id ? 1000 : 0);
     });
+  }
+
+  function setActiveChurchMarker(id) {
+    state.churchMarkers.forEach((m, mid) => {
+      const c = state.churches.find((x) => x.id === mid);
+      if (c) m.setIcon(churchPinIcon(c, mid === id));
+      m.setZIndexOffset(mid === id ? 1000 : 0);
+    });
+  }
+
+  function clearPilgrimageFromMap() {
+    if (state.pilgrimageLayerGroup) {
+      map.removeLayer(state.pilgrimageLayerGroup);
+      state.pilgrimageLayerGroup = null;
+    }
+    state.pilgrimageRoute = null;
+    const banner = $('#map-pilgrimage-banner');
+    if (banner) banner.hidden = true;
+  }
+
+  function renderPilgrimageOnMap(route) {
+    clearPilgrimageFromMap();
+    if (!route || !route.stops || !route.stops.length) return;
+    state.pilgrimageRoute = route;
+    const grp = L.layerGroup().addTo(map);
+    state.pilgrimageLayerGroup = grp;
+
+    const coords = [[route.startLat, route.startLng], ...route.stops.map((s) => [s.church.lat, s.church.lng])];
+    L.polyline(coords, {
+      color: '#e5c07b',
+      weight: 4,
+      opacity: 0.9,
+      dashArray: '8 6'
+    }).addTo(grp);
+
+    route.stops.forEach((s) => {
+      const m = L.marker([s.church.lat, s.church.lng], {
+        icon: L.divIcon({
+          className: '',
+          iconSize: [26, 26],
+          iconAnchor: [13, 48],
+          html: `<div class="pilgrimage-stop-badge" title="${esc(s.church.shortName || s.church.name)}">${s.step}</div>`
+        }),
+        zIndexOffset: 1200
+      }).addTo(grp);
+      m.on('click', () => {
+        setMode('churches');
+        openChurch(s.church.id);
+      });
+    });
+
+    const banner = $('#map-pilgrimage-banner');
+    const info = $('#map-pilgrimage-info');
+    if (banner && info) {
+      info.innerHTML = `<strong>☩ Pelerinaj WASM (${route.stops.length} opriri)</strong><br>${route.totalKm.toFixed(2)} km · ~${route.totalMin} min mers`;
+      banner.hidden = false;
+    }
+    map.fitBounds(L.latLngBounds(coords), { padding: [46, 46] });
   }
 
   /* ---------------- List & Filters ---------------- */
@@ -310,19 +503,67 @@
     return list;
   }
 
+  function queryChurchesWasm({ category = 'all', query = '', sortMode = 'smart' } = {}) {
+    if (window.ChurchesWasm?.ready) {
+      return window.ChurchesWasm.filterAndRank({
+        category,
+        query,
+        userPos: state.userPos,
+        sortMode,
+        now: new Date()
+      });
+    }
+    // Lightweight fallback only before async WASM completes boot
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const q = norm(query.trim());
+    return state.churches
+      .filter((c) => category === 'all' || c.category === category || (category === 'monument' && c.isMonument) || (category === 'ctitorie' && c.foundedYear <= 1865))
+      .filter((c) => !q || norm(`${c.name} ${c.patron} ${c.address} ${c.founder} ${c.lmiCode || ''}`).includes(q))
+      .map((church, index) => ({
+        church,
+        index,
+        distanceKm: state.userPos ? distanceKm(state.userPos, [church.lat, church.lng]) : null,
+        daysToHram: 999,
+        nextHramIso: null,
+        openStatus: 1,
+        nextServiceMins: -1
+      }));
+  }
+
+  function churchStatusLabel(openStatus) {
+    if (openStatus === 2) return { cls: 'liturgy', text: '🕯️ Sf. Liturghie acum' };
+    if (openStatus === 1) return { cls: 'open', text: '🟢 Deschis vizitării' };
+    return { cls: 'closed', text: '🌙 Închis / Acces exterior' };
+  }
+
+  function churchHramLabel(daysToHram, nextHramIso) {
+    if (!nextHramIso || daysToHram >= 999) return '';
+    if (daysToHram === 0) return `☩ Hram astăzi (${nextHramIso})`;
+    if (daysToHram === 1) return `☩ Hram mâine (${nextHramIso})`;
+    return `Hram în ${daysToHram} zile · ${nextHramIso}`;
+  }
+
   function setMode(mode) {
     state.mode = mode;
     $('#btn-mode-restaurants')?.classList.toggle('active', mode === 'restaurants');
     $('#btn-mode-restaurants')?.setAttribute('aria-selected', mode === 'restaurants');
     $('#btn-mode-parks')?.classList.toggle('active', mode === 'parks');
     $('#btn-mode-parks')?.setAttribute('aria-selected', mode === 'parks');
+    $('#btn-mode-churches')?.classList.toggle('active', mode === 'churches');
+    $('#btn-mode-churches')?.setAttribute('aria-selected', mode === 'churches');
 
     const searchInput = $('#search');
     if (searchInput) {
-      searchInput.placeholder = mode === 'restaurants'
-        ? 'Caută restaurant, preparat…'
-        : 'Caută parcuri, pădure, agrement, istoric…';
-      searchInput.value = mode === 'restaurants' ? state.query : state.parksQuery;
+      if (mode === 'restaurants') {
+        searchInput.placeholder = 'Caută restaurant, preparat…';
+        searchInput.value = state.query;
+      } else if (mode === 'parks') {
+        searchInput.placeholder = 'Caută parcuri, pădure, agrement, istoric…';
+        searchInput.value = state.parksQuery;
+      } else {
+        searchInput.placeholder = 'Caută biserică, hram, ctitor, LMI (WASM)…';
+        searchInput.value = state.churchesQuery;
+      }
     }
 
     renderFilters();
@@ -336,9 +577,12 @@
       const present = new Set(state.restaurants.map((r) => r.type));
       filtersWrap.innerHTML = Object.entries(TYPES).filter(([k]) => k === 'all' || present.has(k))
         .map(([k, v]) => `<button class="filter${state.filter === k ? ' active' : ''}" data-filter="${k}" id="filter-${k}" role="tab">${k === 'all' ? '' : EMOJI[k] + ' '}${v}</button>`).join('');
-    } else {
+    } else if (state.mode === 'parks') {
       filtersWrap.innerHTML = Object.entries(PARK_TYPES)
         .map(([k, v]) => `<button class="filter${state.parksFilter === k ? ' active' : ''}" data-filter="${k}" id="filter-park-${k}" role="tab">${k === 'all' ? '✨ ' : PARK_EMOJI[k] + ' '}${v}</button>`).join('');
+    } else {
+      filtersWrap.innerHTML = Object.entries(CHURCH_TYPES)
+        .map(([k, v]) => `<button class="filter${state.churchesFilter === k ? ' active' : ''}" data-filter="${k}" id="filter-church-${k}" role="tab">${k === 'all' ? '☩ ' : CHURCH_EMOJI[k] + ' '}${v}</button>`).join('');
     }
   }
 
@@ -358,9 +602,9 @@
           </div></li>`;
       }).join('') : '<li class="empty">Niciun rezultat. Încearcă alt termen. 🔍</li>';
       renderMarkers(list);
-      // Ensure park markers are also on map for discovery
       renderParkMarkers(state.parks);
-    } else {
+      renderChurchMarkers(state.churches);
+    } else if (state.mode === 'parks') {
       const list = filteredParks();
       $('#result-count').textContent = `${list.length} ${list.length === 1 ? 'zonă verde / agrement' : 'zone verzi și de agrement'} în Roșiorii de Vede`;
       $('#list').innerHTML = list.length ? list.map((p, i) => {
@@ -381,13 +625,44 @@
           </div></li>`;
       }).join('') : '<li class="empty">Nicio zonă verde găsită. Încearcă alt termen. 🔍</li>';
       renderParkMarkers(list);
+      renderChurchMarkers(state.churches);
+    } else {
+      const results = queryChurchesWasm({
+        category: state.churchesFilter,
+        query: state.churchesQuery,
+        sortMode: state.churchesSort
+      });
+      const wasmUs = window.ChurchesWasm?.ready ? ` · WASM ${window.ChurchesWasm.lastComputeUs} µs` : '';
+      $('#result-count').textContent = `${results.length} ${results.length === 1 ? 'lăcaș de cult' : 'lăcașuri de cult'} în Roșiori${wasmUs}`;
+      $('#list').innerHTML = results.length ? results.map((res, i) => {
+        const c = res.church;
+        const st = churchStatusLabel(res.openStatus);
+        const dist = res.distanceKm != null ? `<span>📍 ${res.distanceKm.toFixed(2)} km</span>` : '';
+        const hramNote = res.nextHramIso && res.daysToHram < 999 ? `<span>☩ Hram în ${res.daysToHram}z</span>` : '';
+        return `<li class="card card-church-item${state.activeChurchId === c.id ? ' active' : ''}" data-id="${c.id}" data-type="church" id="card-church-${c.id}" style="animation-delay:${Math.min(i * 30, 300)}ms" tabindex="0">
+          <div class="card-emoji" style="background:linear-gradient(135deg,#1e3a8a,#b45309);color:#fef3c7">${c.emoji || CHURCH_EMOJI[c.category] || '⛪'}</div>
+          <div>
+            <h3>${esc(c.shortName || c.name)}</h3>
+            <div class="meta">
+              <span>${esc(c.categoryLabel)} · ${esc(c.foundedYear)}</span>
+              ${dist}
+              ${hramNote}
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+            <span class="badge ${res.openStatus === 0 ? 'closed' : 'open'}">${res.openStatus === 2 ? 'Liturghie' : res.openStatus === 1 ? 'Deschis' : 'Exterior'}</span>
+            ${c.lmiCode ? `<span class="badge menu">${esc(c.lmiCode)}</span>` : '<span class="badge menu">WASM</span>'}
+          </div></li>`;
+      }).join('') : '<li class="empty">Nicio biserică găsită. Încearcă alt termen. 🔍</li>';
+      renderChurchMarkers(results.map((r) => r.church));
     }
   }
 
   /* ---------------- Drawer (restaurant details & menu) ---------------- */
   function openRestaurant(id) {
     const r = state.restaurants.find((x) => x.id === id); if (!r) return;
-    state.activeId = id; setActiveMarker(id);
+    state.activeId = id; state.activeParkId = null; state.activeChurchId = null;
+    setActiveMarker(id); setActiveParkMarker(null); setActiveChurchMarker(null);
     document.querySelectorAll('.card').forEach((c) => c.classList.toggle('active', c.dataset.id === id));
     map.flyTo([r.lat, r.lng], Math.max(map.getZoom(), 16), { duration: 0.6 });
     const open = isOpen(r); const today = DAYS[new Date().getDay()];
@@ -486,6 +761,7 @@
     $('#btn-reserve')?.addEventListener('click', () => openReservation(r));
     $('#drawer').classList.add('open'); $('#drawer').setAttribute('aria-hidden', 'false');
     $('#drawer-backdrop').hidden = false; $('#drawer').scrollTop = 0;
+    bridge.setSwipeRefresh(false);
     history.replaceState(null, '', '#' + r.id);
   }
 
@@ -495,8 +771,10 @@
     if (!p) return;
     state.activeParkId = id;
     state.activeId = null;
+    state.activeChurchId = null;
     setActiveParkMarker(id);
     setActiveMarker(null);
+    setActiveChurchMarker(null);
     document.querySelectorAll('.card').forEach((c) => c.classList.toggle('active', c.dataset.id === id));
     map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), 15), { duration: 0.6 });
 
@@ -558,7 +836,125 @@
     $('#drawer').setAttribute('aria-hidden', 'false');
     $('#drawer-backdrop').hidden = false;
     $('#drawer').scrollTop = 0;
+    bridge.setSwipeRefresh(false);
     history.replaceState(null, '', '#park-' + p.id);
+  }
+
+  /* ---------------- Drawer (church details & WASM liturgy/hram) ---------------- */
+  function nextSundayLiturgyDates() {
+    const now = new Date();
+    const day = now.getDay();
+    let addDays = (7 - day) % 7;
+    if (day === 0 && now.getHours() >= 12) addDays = 7;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + addDays, 9, 0, 0);
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + addDays, 12, 0, 0);
+    return { start, end };
+  }
+
+  function openChurch(id) {
+    const res = queryChurchesWasm({ category: 'all', query: '', sortMode: 'smart' }).find((x) => x.church.id === id);
+    const c = res ? res.church : state.churches.find((x) => x.id === id);
+    if (!c) return;
+    bridge.haptic();
+    state.activeChurchId = id;
+    state.activeId = null;
+    state.activeParkId = null;
+    setActiveChurchMarker(id);
+    setActiveMarker(null);
+    setActiveParkMarker(null);
+    document.querySelectorAll('.card').forEach((card) => card.classList.toggle('active', card.dataset.id === id));
+    map.flyTo([c.lat, c.lng], Math.max(map.getZoom(), 16), { duration: 0.6 });
+
+    const st = res ? churchStatusLabel(res.openStatus) : { cls: 'open', text: '⛪ Lăcaș de Cult' };
+    const hramCountdown = res ? churchHramLabel(res.daysToHram, res.nextHramIso) : '';
+    const dist = res?.distanceKm != null ? res.distanceKm.toFixed(2) : (state.userPos ? distanceKm(state.userPos, [c.lat, c.lng]).toFixed(2) : null);
+
+    $('#drawer-content').innerHTML = `
+      <header class="hero hero-church">
+        <div class="emoji">${c.emoji || CHURCH_EMOJI[c.category] || '⛪'}</div>
+        <div style="margin-bottom:6px"><span class="badge-pill badge-wasm">${esc(c.badge || c.categoryLabel)}</span></div>
+        <h2>${esc(c.name)}</h2>
+        <p>${esc(c.description)}</p>
+        <div class="tags">
+          <span class="tag">${st.text}</span>
+          ${hramCountdown ? `<span class="tag tag-gold">🕯️ ${esc(hramCountdown)}</span>` : ''}
+          ${dist ? `<span class="tag">📍 ${dist} km (WASM)</span>` : ''}
+        </div>
+      </header>
+      <div class="actions">
+        <button class="btn primary" id="btn-church-directions" type="button">🧭 Traseu GPS spre Biserică</button>
+        ${res?.nextHramIso ? `<button class="btn" id="btn-church-cal-hram" type="button">📅 Hram în Calendar</button>` : ''}
+        ${c.liturgyStartMinutes >= 0 ? `<button class="btn" id="btn-church-cal-liturgy" type="button">🕯️ Liturghie Duminică</button>` : ''}
+        <button class="btn" id="btn-church-share" type="button">🔗 Distribuie</button>
+        <button class="btn" id="btn-church-to-submenu" type="button">⛪ Submeniu Biserici</button>
+      </div>
+      <section class="section">
+        <h3>☩ Date Ecleziale & Localizare</h3>
+        <div class="info-row">🕊️ <span><strong>Hram:</strong> ${esc(c.hramLabel)}</span></div>
+        <div class="info-row">📍 <span><strong>Adresă:</strong> ${esc(c.address)}</span></div>
+        <div class="info-row">⏳ <span><strong>Ctitorie:</strong> ${esc(c.foundedYear)}${c.rebuiltYear && c.rebuiltYear !== c.foundedYear ? ` (zidită/refăcută ${esc(c.rebuiltYear)})` : ''} · ${esc(c.founder)}</span></div>
+        ${c.lmiCode ? `<div class="info-row">🏛️ <span><strong>Clasare Patrimoniu:</strong> ${esc(c.lmiCode)}</span></div>` : ''}
+        <div class="info-row">🏛️ <span><strong>Arhitectură:</strong> ${esc(c.architecturalStyle)}</span></div>
+        <div class="info-row">⏰ <span><strong>Program:</strong> ${esc(c.schedule)}</span></div>
+      </section>
+      <section class="section">
+        <h3>📖 Istoric & Semnificație Spirituală</h3>
+        <div class="church-history-text">${esc(c.history)}</div>
+      </section>
+      <section class="section">
+        <h3>✨ Repere & Valori de Patrimoniu</h3>
+        <ul class="park-highlights-list">
+          ${(c.highlights || []).map((h) => `<li>${esc(h)}</li>`).join('')}
+        </ul>
+      </section>
+      <section class="section">
+        <h3>🏷️ Caracteristici</h3>
+        <div class="tags">
+          ${(c.features || []).map((f) => `<span class="tag tag-gold">☩ ${esc(f)}</span>`).join('')}
+        </div>
+      </section>`;
+
+    $('#btn-church-directions')?.addEventListener('click', () => bridge.navigate(c.lat, c.lng, c.name));
+    $('#btn-church-cal-hram')?.addEventListener('click', () => {
+      if (!res?.nextHramIso) return;
+      const startDate = new Date(`${res.nextHramIso}T09:00:00`);
+      const endDate = new Date(`${res.nextHramIso}T12:30:00`);
+      const churchLoc = /roșiorii de vede/i.test(c.address) ? c.address : `${c.address}, Roșiorii de Vede`;
+      bridge.addToCalendar({
+        title: `Hram: ${c.shortName || c.name}`,
+        description: `${c.hramLabel} · ${c.description}`,
+        location: churchLoc,
+        startDate,
+        endDate
+      });
+    });
+    $('#btn-church-cal-liturgy')?.addEventListener('click', () => {
+      const { start, end } = nextSundayLiturgyDates();
+      const churchLoc = /roșiorii de vede/i.test(c.address) ? c.address : `${c.address}, Roșiorii de Vede`;
+      bridge.addToCalendar({
+        title: `Sfânta Liturghie – ${c.shortName || c.name}`,
+        description: `Slujba Sfintei Liturghii la ${c.name}. ${c.schedule}`,
+        location: churchLoc,
+        startDate: start,
+        endDate: end
+      });
+    });
+    $('#btn-church-share')?.addEventListener('click', () => bridge.share(
+      `${c.name} – Roșiori Map`,
+      `Descoperă ${c.name} (${c.hramLabel}) din Roșiorii de Vede pe Roșiori Map!`,
+      location.origin + location.pathname + '#church-' + c.id
+    ));
+    $('#btn-church-to-submenu')?.addEventListener('click', () => {
+      closeDrawer();
+      showView('churches');
+    });
+
+    $('#drawer').classList.add('open');
+    $('#drawer').setAttribute('aria-hidden', 'false');
+    $('#drawer-backdrop').hidden = false;
+    $('#drawer').scrollTop = 0;
+    bridge.setSwipeRefresh(false);
+    history.replaceState(null, '', '#church-' + c.id);
   }
 
   function closeDrawer() {
@@ -567,13 +963,18 @@
     $('#drawer-backdrop').hidden = true;
     state.activeId = null;
     state.activeParkId = null;
+    state.activeChurchId = null;
     setActiveMarker(null);
     setActiveParkMarker(null);
+    setActiveChurchMarker(null);
     document.querySelectorAll('.card.active').forEach((c) => c.classList.remove('active'));
+    bridge.setSwipeRefresh(currentView === 'menu');
     if (currentView === 'map') {
       history.replaceState(null, '', '#map');
     } else if (currentView === 'parks') {
       history.replaceState(null, '', '#parks');
+    } else if (currentView === 'churches') {
+      history.replaceState(null, '', '#churches');
     } else {
       history.replaceState(null, '', location.pathname + location.search);
     }
@@ -581,8 +982,8 @@
 
   /* ---------------- Modal helpers ---------------- */
   const modal = $('#modal');
-  function openModal(html) { $('#modal-content').innerHTML = `<div class="modal-body">${html}</div>`; if (!modal.open) modal.showModal(); }
-  function closeModal() { modal.close(); }
+  function openModal(html) { $('#modal-content').innerHTML = `<div class="modal-body">${html}</div>`; if (!modal.open) modal.showModal(); bridge.setSwipeRefresh(false); }
+  function closeModal() { modal.close(); bridge.setSwipeRefresh(currentView === 'menu'); }
   $('#modal-close').addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
@@ -841,6 +1242,18 @@
             </div>
           </div>
 
+          <div class="sacred-menu-item" id="menu-item-churches" role="button" tabindex="0">
+            <div class="sacred-menu-item-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <path d="M11 2h2v3h3v2h-3v2.35l5 3.13V21h-4v-5h-4v5H6v-8.52l5-3.13V7H8V5h3V2z"/>
+              </svg>
+            </div>
+            <div class="sacred-menu-item-text">
+              <div class="sacred-menu-item-title">Biserici & Lăcașuri de Cult (WASM)</div>
+              <div class="sacred-menu-item-sub">Monumente LMI, hramuri pascale și traseu de pelerinaj</div>
+            </div>
+          </div>
+
           <div class="sacred-menu-item" id="menu-item-reservations" role="button" tabindex="0">
             <div class="sacred-menu-item-icon">
               <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14v10ZM7 12h5v5H7z"/></svg>
@@ -895,6 +1308,7 @@
     $('#menu-close-btn')?.addEventListener('click', closeModal);
     $('#menu-item-home')?.addEventListener('click', () => { closeModal(); showView('menu'); });
     $('#menu-item-parks')?.addEventListener('click', () => { closeModal(); showView('parks'); });
+    $('#menu-item-churches')?.addEventListener('click', () => { closeModal(); showView('churches'); });
     $('#menu-item-reservations')?.addEventListener('click', () => { closeModal(); openMyReservations(); });
     $('#menu-item-theme')?.addEventListener('click', () => { toggleTheme(); openAppMenu(); });
     $('#menu-item-settings')?.addEventListener('click', () => { closeModal(); openSettings(); });
@@ -934,8 +1348,10 @@
   $('#search').addEventListener('input', (e) => {
     if (state.mode === 'restaurants') {
       state.query = e.target.value;
-    } else {
+    } else if (state.mode === 'parks') {
       state.parksQuery = e.target.value;
+    } else {
+      state.churchesQuery = e.target.value;
     }
     renderList();
   });
@@ -945,8 +1361,10 @@
     if (!b) return;
     if (state.mode === 'restaurants') {
       state.filter = b.dataset.filter;
-    } else {
+    } else if (state.mode === 'parks') {
       state.parksFilter = b.dataset.filter;
+    } else {
+      state.churchesFilter = b.dataset.filter;
     }
     renderFilters();
     renderList();
@@ -955,7 +1373,9 @@
   $('#list').addEventListener('click', (e) => {
     const c = e.target.closest('.card');
     if (!c) return;
-    if (c.dataset.type === 'park' || state.mode === 'parks') {
+    if (c.dataset.type === 'church' || state.mode === 'churches') {
+      openChurch(c.dataset.id);
+    } else if (c.dataset.type === 'park' || state.mode === 'parks') {
       openPark(c.dataset.id);
     } else {
       openRestaurant(c.dataset.id);
@@ -966,7 +1386,9 @@
     if (e.key === 'Enter') {
       const c = e.target.closest('.card');
       if (!c) return;
-      if (c.dataset.type === 'park' || state.mode === 'parks') {
+      if (c.dataset.type === 'church' || state.mode === 'churches') {
+        openChurch(c.dataset.id);
+      } else if (c.dataset.type === 'park' || state.mode === 'parks') {
         openPark(c.dataset.id);
       } else {
         openRestaurant(c.dataset.id);
@@ -976,7 +1398,18 @@
 
   $('#btn-mode-restaurants')?.addEventListener('click', () => setMode('restaurants'));
   $('#btn-mode-parks')?.addEventListener('click', () => setMode('parks'));
+  $('#btn-mode-churches')?.addEventListener('click', () => setMode('churches'));
   $('#btn-top-parks')?.addEventListener('click', () => showView('parks'));
+  $('#btn-top-churches')?.addEventListener('click', () => showView('churches'));
+
+  $('#btn-map-pilgrimage-nav')?.addEventListener('click', () => {
+    if (!state.pilgrimageRoute) return;
+    bridge.openPilgrimageRoute(state.pilgrimageRoute.startLat, state.pilgrimageRoute.startLng, state.pilgrimageRoute.stops);
+  });
+  $('#btn-map-pilgrimage-clear')?.addEventListener('click', () => {
+    clearPilgrimageFromMap();
+    toast('Traseu de pelerinaj ascuns de pe hartă');
+  });
 
   $('#drawer-close').addEventListener('click', closeDrawer);
   $('#drawer-backdrop').addEventListener('click', closeDrawer);
@@ -1003,6 +1436,7 @@
       map.flyTo(state.userPos, 16);
       renderList();
       renderParksSubmenu();
+      renderChurchesSubmenu();
       toast('Sortat după distanță 📍');
     }, () => toast('Nu am putut obține locația', true), { enableHighAccuracy: true, timeout: 10000 });
   });
@@ -1165,6 +1599,297 @@
   $('#btn-parks-back')?.addEventListener('click', () => showView('menu'));
   $('#btn-parks-open-map')?.addEventListener('click', () => showView('map', null, 'parks'));
 
+  /* ---------------- Churches & WASM Pilgrimage Submenu ---------------- */
+  function updateChurchesWasmBadges() {
+    const wasmBadge = $('#churches-wasm-badge');
+    const easterBadge = $('#churches-easter-badge');
+    const paschaText = $('#churches-pascha-card-text');
+    const diag = window.ChurchesWasm?.getDiagnostics();
+    const androidInfo = bridge.getPlatformInfo();
+
+    if (wasmBadge) {
+      if (diag?.ready) {
+        const kb = diag.wasmBytes ? `${(diag.wasmBytes / 1024).toFixed(1)} KB` : 'WASM';
+        const hostTag = androidInfo ? ` · Android API ${androidInfo.sdkInt}` : '';
+        wasmBadge.textContent = `⚡ WebAssembly v${diag.version / 100} (${kb}) · ${diag.churchCount} lăcașuri · ${diag.lastComputeUs || diag.initMs} ${diag.lastComputeUs ? 'µs' : 'ms'}${hostTag}`;
+      } else if (diag?.error) {
+        wasmBadge.textContent = `⚠️ WASM indisponibil: ${diag.error}`;
+      }
+    }
+
+    if (window.ChurchesWasm?.ready) {
+      const y = new Date().getFullYear();
+      const e0 = window.ChurchesWasm.getOrthodoxEaster(y);
+      const e1 = window.ChurchesWasm.getOrthodoxEaster(y + 1);
+      const e2 = window.ChurchesWasm.getOrthodoxEaster(y + 2);
+      if (easterBadge && e0) {
+        easterBadge.textContent = `🕯️ Paștele Ortodox ${y}: ${fmtDate(e0)} (WASM)`;
+      }
+      if (paschaText && e0 && e1 && e2) {
+        paschaText.innerHTML = `Motorul <code>churches_engine.wasm</code> calculează prin algoritmul Meeus datele Paștelui Ortodox: <strong>${y}: ${fmtDate(e0)}</strong>, <strong>${y + 1}: ${fmtDate(e1)}</strong>, <strong>${y + 2}: ${fmtDate(e2)}</strong> — determinând exact hramurile mobile Sâmbăta Sf. Teodor (−43 zile) și Sfânta Treime (+50 zile).`;
+      }
+    }
+  }
+
+  function renderChurchesSubmenu() {
+    updateChurchesWasmBadges();
+    const filtersWrap = $('#churches-filters');
+    if (filtersWrap) {
+      filtersWrap.innerHTML = Object.entries(CHURCH_TYPES)
+        .map(([k, v]) => `<button class="church-filter-btn${state.churchesSubFilter === k ? ' active' : ''}" data-cat="${k}" type="button">${k === 'all' ? '☩ ' : CHURCH_EMOJI[k] + ' '}${v}</button>`)
+        .join('');
+    }
+
+    const results = queryChurchesWasm({
+      category: state.churchesSubFilter,
+      query: state.churchesSubQuery,
+      sortMode: state.churchesSort
+    });
+    updateChurchesWasmBadges();
+
+    const grid = $('#churches-grid');
+    if (!grid) return;
+    if (!results.length) {
+      grid.innerHTML = `<div class="empty-card glass" style="grid-column: 1 / -1; padding: 30px;">
+        <p class="empty-desc">Nicio biserică găsită pentru criteriile selectate. 🔍</p>
+      </div>`;
+      return;
+    }
+
+    grid.innerHTML = results.map((res, i) => {
+      const c = res.church;
+      const st = churchStatusLabel(res.openStatus);
+      const hramTxt = churchHramLabel(res.daysToHram, res.nextHramIso);
+      const dist = res.distanceKm != null ? `<span>📍 ${res.distanceKm.toFixed(2)} km</span>` : '';
+      const isSelected = state.pilgrimageSelectedIds.has(c.id);
+      return `
+        <article class="church-card" data-id="${c.id}" id="church-card-${c.id}" style="animation: rise 0.28s ease ${Math.min(i * 35, 250)}ms both">
+          <div class="park-card-header">
+            <div class="church-card-icon">${c.emoji || CHURCH_EMOJI[c.category] || '⛪'}</div>
+            <div class="park-card-title-wrap">
+              <div class="park-card-badge-row">
+                <span class="church-badge">${esc(c.badge || c.categoryLabel)}</span>
+                <span class="park-category-tag">${esc(c.foundedYear)}</span>
+              </div>
+              <h3 class="park-card-title">${esc(c.name)}</h3>
+            </div>
+          </div>
+
+          <div class="church-status-row">
+            <span class="church-status-pill ${st.cls}">${st.text}</span>
+            ${hramTxt ? `<span class="church-hram-pill">🕯️ ${esc(hramTxt)}</span>` : ''}
+          </div>
+
+          <p class="park-card-desc">${esc(c.description)}</p>
+
+          <div class="park-meta-info">
+            <div class="park-meta-item">🕊️ <strong>Hram:</strong> <span>${esc(c.hramLabel)}</span></div>
+            <div class="park-meta-item">📍 <span>${esc(c.address)}</span> ${dist ? `<strong>(${dist})</strong>` : ''}</div>
+            <div class="park-meta-item">⏳ <strong>Ctitor:</strong> <span>${esc(c.founder)}</span></div>
+            <div class="park-meta-item">⏰ <span>${esc(c.schedule)}</span></div>
+          </div>
+
+          <label class="church-select-toggle">
+            <input type="checkbox" class="church-pilgrim-chk" data-id="${c.id}" ${isSelected ? 'checked' : ''} />
+            <span>Include în traseul meu personalizat de pelerinaj</span>
+          </label>
+
+          <div class="park-history-collapsible" id="church-collapsible-${c.id}">
+            <button class="park-history-btn" type="button" aria-expanded="false" data-target="church-collapsible-${c.id}">
+              <span>📖 Istoric, Arhitectură & Repere</span>
+              <span class="park-history-arrow">▼</span>
+            </button>
+            <div class="park-history-content" style="border-left-color:#e5c07b;background:rgba(229,192,123,0.05)">
+              <p style="margin:0 0 8px">${esc(c.history)}</p>
+              <div class="park-highlights-tags">
+                ${(c.highlights || []).map((h) => `<span class="park-highlight-chip">☩ ${esc(h)}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="park-card-actions">
+            <button class="btn primary btn-church-map" data-id="${c.id}" type="button">🗺️ Pe Hartă</button>
+            ${res.nextHramIso ? `<button class="btn btn-church-cal" data-id="${c.id}" data-hram="${res.nextHramIso}" type="button">📅 Calendar</button>` : ''}
+            <button class="btn btn-church-gps" data-lat="${c.lat}" data-lng="${c.lng}" data-name="${esc(c.name)}" type="button">🧭 Traseu</button>
+            <button class="btn btn-church-share" data-id="${c.id}" type="button">🔗</button>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function runPilgrimagePlanner() {
+    if (!window.ChurchesWasm?.ready || !state.churches.length) {
+      toast('Motorul WebAssembly se încarcă…', true);
+      return;
+    }
+    bridge.haptic();
+    const preset = $('#pilgrimage-preset')?.value || 'all';
+    let indices = [];
+    if (preset === 'monuments') {
+      indices = state.churches.map((c, idx) => (c.isMonument || c.lmiCode ? idx : -1)).filter((x) => x >= 0);
+    } else if (preset === 'ctitorii') {
+      indices = state.churches.map((c, idx) => (c.foundedYear <= 1865 ? idx : -1)).filter((x) => x >= 0);
+    } else if (preset === 'selected') {
+      indices = state.churches.map((c, idx) => (state.pilgrimageSelectedIds.has(c.id) ? idx : -1)).filter((x) => x >= 0);
+      if (!indices.length) {
+        toast('Bifează cel puțin o biserică pentru selecția personalizată!', true);
+        return;
+      }
+    } else {
+      indices = state.churches.map((_, idx) => idx);
+    }
+
+    const startLat = state.userPos ? state.userPos[0] : CFG.center[0];
+    const startLng = state.userPos ? state.userPos[1] : CFG.center[1];
+    const route = window.ChurchesWasm.planPilgrimage({
+      startLat,
+      startLng,
+      churchIndices: indices
+    });
+    route.startLat = startLat;
+    route.startLng = startLng;
+    state.pilgrimageRoute = route;
+
+    const out = $('#pilgrimage-output');
+    if (out) {
+      out.hidden = false;
+      out.innerHTML = `
+        <div class="pilgrimage-summary">
+          <div>
+            <strong>☩ Rută Optimă WebAssembly (${route.stops.length} opriri)</strong>
+            <div class="pilgrimage-step-meta">Calculat în ${route.computeUs} µs (Nearest-Neighbor + 2-opt TSP) · Plecare din ${state.userPos ? 'Locația ta GPS' : 'Centrul Roșiorii de Vede'}</div>
+          </div>
+          <div class="pilgrimage-metrics">
+            <span class="stat-pill stat-pill-gold">📏 ${route.totalKm.toFixed(2)} km</span>
+            <span class="stat-pill stat-pill-gold">🚶 ~${route.totalMin} min mers</span>
+          </div>
+        </div>
+        <div class="pilgrimage-steps">
+          ${route.stops.map((s) => `
+            <div class="pilgrimage-step-card" data-id="${s.church.id}" role="button" tabindex="0">
+              <div class="pilgrimage-step-num">${s.step}</div>
+              <div>
+                <div class="pilgrimage-step-name">${esc(s.church.shortName || s.church.name)}</div>
+                <div class="pilgrimage-step-meta">+${s.legKm.toFixed(2)} km (${s.walkMin} min) · Total ${s.cumKm.toFixed(2)} km</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="pilgrimage-actions">
+          <button type="button" class="btn primary" id="btn-pilgrimage-map" style="grid-column:auto">🗺️ Deschide Traseul pe Hartă</button>
+          <button type="button" class="btn" id="btn-pilgrimage-gps">🧭 Navigare GPS Multi-Stop</button>
+          <button type="button" class="btn" id="btn-pilgrimage-share">🔗 Distribuie Itinerarul</button>
+        </div>
+      `;
+
+      $('#btn-pilgrimage-map')?.addEventListener('click', () => {
+        showView('map', null, 'churches');
+        setTimeout(() => renderPilgrimageOnMap(route), 120);
+      });
+      $('#btn-pilgrimage-gps')?.addEventListener('click', () => {
+        bridge.openPilgrimageRoute(startLat, startLng, route.stops);
+      });
+      $('#btn-pilgrimage-share')?.addEventListener('click', () => {
+        const lines = route.stops.map((s) => `${s.step}. ${s.church.shortName || s.church.name} (+${s.legKm.toFixed(2)} km)`).join('\n');
+        bridge.share(
+          'Traseu de Pelerinaj în Roșiorii de Vede – Roșiori Map',
+          `Traseu optimizat WASM (${route.totalKm.toFixed(2)} km, ~${route.totalMin} min):\n${lines}`,
+          location.origin + location.pathname + '#churches'
+        );
+      });
+      out.querySelectorAll('.pilgrimage-step-card').forEach((card) => {
+        card.addEventListener('click', () => showView('map', 'church-' + card.dataset.id, 'churches'));
+      });
+    }
+    renderPilgrimageOnMap(route);
+    updateChurchesWasmBadges();
+    toast(`☩ Traseu pelerinaj optimizat în ${route.computeUs} µs!`);
+  }
+
+  $('#btn-plan-pilgrimage')?.addEventListener('click', runPilgrimagePlanner);
+
+  $('#churches-search')?.addEventListener('input', (e) => {
+    state.churchesSubQuery = e.target.value;
+    renderChurchesSubmenu();
+  });
+
+  $('#churches-sort')?.addEventListener('change', (e) => {
+    state.churchesSort = e.target.value;
+    renderChurchesSubmenu();
+  });
+
+  $('#churches-filters')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.church-filter-btn');
+    if (!btn) return;
+    state.churchesSubFilter = btn.dataset.cat;
+    renderChurchesSubmenu();
+  });
+
+  $('#churches-grid')?.addEventListener('change', (e) => {
+    const chk = e.target.closest('.church-pilgrim-chk');
+    if (!chk) return;
+    if (chk.checked) state.pilgrimageSelectedIds.add(chk.dataset.id);
+    else state.pilgrimageSelectedIds.delete(chk.dataset.id);
+    bridge.haptic();
+    const presetEl = $('#pilgrimage-preset');
+    if (presetEl && state.pilgrimageSelectedIds.size > 0 && presetEl.value === 'all') {
+      presetEl.value = 'selected';
+    }
+  });
+
+  $('#churches-grid')?.addEventListener('click', (e) => {
+    const histBtn = e.target.closest('.park-history-btn');
+    if (histBtn) {
+      const container = document.getElementById(histBtn.dataset.target);
+      if (container) {
+        const isOpen = container.classList.toggle('open');
+        histBtn.setAttribute('aria-expanded', isOpen);
+      }
+      return;
+    }
+    const mapBtn = e.target.closest('.btn-church-map');
+    if (mapBtn) {
+      showView('map', 'church-' + mapBtn.dataset.id, 'churches');
+      return;
+    }
+    const calBtn = e.target.closest('.btn-church-cal');
+    if (calBtn) {
+      const c = state.churches.find((x) => x.id === calBtn.dataset.id);
+      if (c && calBtn.dataset.hram) {
+        const churchLoc = /roșiorii de vede/i.test(c.address) ? c.address : `${c.address}, Roșiorii de Vede`;
+        bridge.addToCalendar({
+          title: `Hram: ${c.shortName || c.name}`,
+          description: `${c.hramLabel} · ${c.description}`,
+          location: churchLoc,
+          startDate: new Date(`${calBtn.dataset.hram}T09:00:00`),
+          endDate: new Date(`${calBtn.dataset.hram}T12:30:00`)
+        });
+      }
+      return;
+    }
+    const gpsBtn = e.target.closest('.btn-church-gps');
+    if (gpsBtn) {
+      bridge.navigate(parseFloat(gpsBtn.dataset.lat), parseFloat(gpsBtn.dataset.lng), gpsBtn.dataset.name);
+      return;
+    }
+    const shareBtn = e.target.closest('.btn-church-share');
+    if (shareBtn) {
+      const c = state.churches.find((x) => x.id === shareBtn.dataset.id);
+      if (c) {
+        bridge.share(
+          `${c.name} – Roșiori Map`,
+          `Descoperă ${c.name} (${c.hramLabel}) din Roșiorii de Vede pe Roșiori Map!`,
+          location.origin + location.pathname + '#church-' + c.id
+        );
+      }
+      return;
+    }
+  });
+
+  $('#btn-churches-back')?.addEventListener('click', () => showView('menu'));
+  $('#btn-churches-open-map')?.addEventListener('click', () => showView('map', null, 'churches'));
+
   /* ---------------- City Portal & View Management ---------------- */
   const BLANK_SECTIONS = {
     history: {
@@ -1218,6 +1943,7 @@
   const viewMainMenu = $('#view-main-menu');
   const viewMapApp = $('#view-map-app');
   const viewParksSubmenu = $('#view-parks-submenu');
+  const viewChurchesSubmenu = $('#view-churches-submenu');
   const viewEmptySection = $('#view-empty-section');
 
   function showView(view, param = null, mode = null) {
@@ -1226,34 +1952,62 @@
       if (viewMainMenu) viewMainMenu.hidden = false;
       if (viewMapApp) viewMapApp.hidden = true;
       if (viewParksSubmenu) viewParksSubmenu.hidden = true;
+      if (viewChurchesSubmenu) viewChurchesSubmenu.hidden = true;
       if (viewEmptySection) viewEmptySection.hidden = true;
       if (viewMainMenu) viewMainMenu.scrollTop = 0;
+      bridge.setSwipeRefresh(true);
       history.replaceState(null, '', '#menu');
     } else if (view === 'parks') {
       if (viewMainMenu) viewMainMenu.hidden = true;
       if (viewMapApp) viewMapApp.hidden = true;
+      if (viewChurchesSubmenu) viewChurchesSubmenu.hidden = true;
       if (viewEmptySection) viewEmptySection.hidden = true;
       if (viewParksSubmenu) {
         viewParksSubmenu.hidden = false;
         viewParksSubmenu.scrollTop = 0;
       }
+      bridge.setSwipeRefresh(false);
       renderParksSubmenu();
       history.replaceState(null, '', '#parks');
+    } else if (view === 'churches') {
+      if (viewMainMenu) viewMainMenu.hidden = true;
+      if (viewMapApp) viewMapApp.hidden = true;
+      if (viewParksSubmenu) viewParksSubmenu.hidden = true;
+      if (viewEmptySection) viewEmptySection.hidden = true;
+      if (viewChurchesSubmenu) {
+        viewChurchesSubmenu.hidden = false;
+        viewChurchesSubmenu.scrollTop = 0;
+      }
+      bridge.setSwipeRefresh(false);
+      renderChurchesSubmenu();
+      history.replaceState(null, '', '#churches');
     } else if (view === 'map') {
       if (viewMainMenu) viewMainMenu.hidden = true;
       if (viewParksSubmenu) viewParksSubmenu.hidden = true;
+      if (viewChurchesSubmenu) viewChurchesSubmenu.hidden = true;
       if (viewEmptySection) viewEmptySection.hidden = true;
       if (viewMapApp) viewMapApp.hidden = false;
+      bridge.setSwipeRefresh(false);
       setTimeout(() => {
         map.invalidateSize();
-      }, 80);
+        if (!param && state.pilgrimageRoute?.stops?.length && targetMode === 'churches') {
+          const coords = [[state.pilgrimageRoute.startLat, state.pilgrimageRoute.startLng], ...state.pilgrimageRoute.stops.map((s) => [s.church.lat, s.church.lng])];
+          map.fitBounds(L.latLngBounds(coords), { padding: [46, 46] });
+        }
+      }, 90);
 
-      const targetMode = mode || (param?.startsWith('park-') || state.parks.some((p) => p.id === param) ? 'parks' : 'restaurants');
+      const isChurchParam = param?.startsWith('church-') || state.churches.some((c) => c.id === param);
+      const isParkParam = param?.startsWith('park-') || state.parks.some((p) => p.id === param);
+      const targetMode = mode || (isChurchParam ? 'churches' : isParkParam ? 'parks' : 'restaurants');
       setMode(targetMode);
 
       if (param) {
+        const churchId = param.replace(/^church-/, '');
         const parkId = param.replace(/^park-/, '');
-        if (state.parks.some((p) => p.id === parkId)) {
+        if (isChurchParam && state.churches.some((c) => c.id === churchId)) {
+          setMode('churches');
+          openChurch(churchId);
+        } else if (state.parks.some((p) => p.id === parkId)) {
           setMode('parks');
           openPark(parkId);
         } else if (state.restaurants.some((r) => r.id === param)) {
@@ -1268,10 +2022,12 @@
       if (viewMainMenu) viewMainMenu.hidden = true;
       if (viewMapApp) viewMapApp.hidden = true;
       if (viewParksSubmenu) viewParksSubmenu.hidden = true;
+      if (viewChurchesSubmenu) viewChurchesSubmenu.hidden = true;
       if (viewEmptySection) {
         viewEmptySection.hidden = false;
         viewEmptySection.scrollTop = 0;
       }
+      bridge.setSwipeRefresh(false);
 
       const navTitle = $('#empty-section-nav-title');
       const title = $('#empty-section-title');
@@ -1297,16 +2053,18 @@
   // Main menu card actions
   $('#card-action-restaurants')?.addEventListener('click', () => showView('map', null, 'restaurants'));
   $('#card-action-parks')?.addEventListener('click', () => showView('parks'));
+  $('#card-action-churches')?.addEventListener('click', () => showView('churches'));
   $('#card-action-history')?.addEventListener('click', () => showView('section', 'history'));
   $('#card-action-culture')?.addEventListener('click', () => showView('section', 'culture'));
   $('#card-action-schools')?.addEventListener('click', () => showView('section', 'schools'));
 
-  ['restaurants', 'parks', 'history', 'culture', 'schools'].forEach((id) => {
+  ['restaurants', 'parks', 'churches', 'history', 'culture', 'schools'].forEach((id) => {
     $(`#card-action-${id}`)?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         if (id === 'restaurants') showView('map', null, 'restaurants');
         else if (id === 'parks') showView('parks');
+        else if (id === 'churches') showView('churches');
         else showView('section', id);
       }
     });
@@ -1348,25 +2106,44 @@
 
   (async () => {
     try {
-      const [restaurants, parks] = await Promise.all([
+      const [restaurants, parks, churches] = await Promise.all([
         api.restaurants(),
-        api.parks()
+        api.parks(),
+        api.churches(),
+        window.ChurchesWasm ? window.ChurchesWasm.loadBinary().catch((err) => { console.warn('WASM preload warning:', err); }) : Promise.resolve()
       ]);
       state.restaurants = restaurants;
       state.parks = parks;
+      state.churches = churches;
+
+      if (window.ChurchesWasm && churches.length) {
+        try {
+          await window.ChurchesWasm.init(churches);
+        } catch (wasmErr) {
+          console.warn('Churches WASM init warning:', wasmErr);
+        }
+      }
+
       renderFilters();
       renderList();
       renderParksSubmenu();
+      renderChurchesSubmenu();
 
       const hash = location.hash.slice(1);
       if (hash === 'map') {
         showView('map');
       } else if (hash === 'parks') {
         showView('parks');
+      } else if (hash === 'churches') {
+        showView('churches');
+      } else if (hash.startsWith('church-')) {
+        showView('map', hash, 'churches');
       } else if (hash.startsWith('park-')) {
         showView('map', hash.replace(/^park-/, ''), 'parks');
       } else if (['history', 'culture', 'schools'].includes(hash)) {
         showView('section', hash);
+      } else if (hash && state.churches.some((c) => c.id === hash)) {
+        showView('map', hash, 'churches');
       } else if (hash && state.restaurants.some((r) => r.id === hash)) {
         showView('map', hash, 'restaurants');
       } else if (hash && state.parks.some((p) => p.id === hash)) {

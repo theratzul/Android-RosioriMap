@@ -1,9 +1,16 @@
 <resources>
     <string name="app_name">Roșiori Map</string>
-    <string name="location_permission_rationale">Roșiori Map are nevoie de permisiunea de localizare pentru a-ți arăta restaurantele apropiate pe hartă.</string>
+    <string name="location_permission_rationale">Roșiori Map are nevoie de permisiunea de localizare pentru a-ți arăta restaurantele, parcurile și bisericile apropiate pe hartă.</string>
     <string name="app_author">Popa Bogdan (theratzul) - devops/linux admin/christian</string>
+    <string name="menu_churches">Biserici &amp; Lăcașuri (WASM)</string>
     <string name="menu_parks">Parcuri &amp; Zone Verzi</string>
     <string name="menu_about">Despre</string>
+    <string name="shortcut_churches_short">Biserici</string>
+    <string name="shortcut_churches_long">Biserici &amp; Pelerinaj (WASM)</string>
+    <string name="shortcut_parks_short">Parcuri</string>
+    <string name="shortcut_parks_long">Parcuri &amp; Zone Verzi</string>
+    <string name="shortcut_restaurants_short">Restaurante</string>
+    <string name="shortcut_restaurants_long">Harta Rezervări Restaurante</string>
     <string name="about_title">Despre Roșiori Map</string>
-    <string name="about_description">Roșiori Map – Ghidul tău culinar și urban pentru restaurante, parcuri, agrement, pădurea Vedea, bâlciul tradițional și rezervări în Roșiorii de Vede.\n\nDezvoltator: Popa Bogdan (theratzul) - devops/linux admin/christian</string>
+    <string name="about_description">Roșiori Map – Ghidul tău culinar, urban și spiritual pentru restaurante, parcuri, agrement, biserici monument istoric, pelerinaj WebAssembly și rezervări în Roșiorii de Vede.\n\nDezvoltator: Popa Bogdan (theratzul) - devops/linux admin/christian</string>
 </resources>

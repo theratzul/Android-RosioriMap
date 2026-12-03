@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="churches"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_church"
+        android:shortcutShortLabel="@string/shortcut_churches_short"
+        android:shortcutLongLabel="@string/shortcut_churches_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="rosiorimap://view/churches"
+            android:targetPackage="ro.rosiorimap.app.debug"
+            android:targetClass="ro.rosiorimap.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="parks"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_park"
+        android:shortcutShortLabel="@string/shortcut_parks_short"
+        android:shortcutLongLabel="@string/shortcut_parks_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="rosiorimap://view/parks"
+            android:targetPackage="ro.rosiorimap.app.debug"
+            android:targetClass="ro.rosiorimap.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="restaurants"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_restaurant"
+        android:shortcutShortLabel="@string/shortcut_restaurants_short"
+        android:shortcutLongLabel="@string/shortcut_restaurants_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="rosiorimap://view/map"
+            android:targetPackage="ro.rosiorimap.app.debug"
+            android:targetClass="ro.rosiorimap.app.MainActivity" />
+    </shortcut>
+</shortcuts>
+

@@ -75,7 +75,14 @@ Android-RosioriMap/
   - **Ștrandul Municipal Roșiorii de Vede**: oază estivală cu bazine de înot, zonă de plajă cu șezlonguri și terasă de vară.
   - **Bâlciul Anual Tradițional (Obor)**: istoric secular atestat din 1385 și consfințit prin Hrisovul domnesc din 1695 al lui Constantin Brâncoveanu; parc de distracții (scrâncioburi, mașinuțe tamponabile) și micii tradiționali de 1–8 septembrie (Sfânta Maria Mică).
   - **Parcurile Istorice**: Parcul Central „Nicolae Popescu-Vedea” (alei cu tei seculari și foișorul de fanfară), Parcul „Nicolae Bălcescu” (Teatrul de Vară), Parcul C.F.R. Gara de Nord (1895) și Parcul Sfânta Vineri.
-  - Comutator dinamic de moduri în interfață: comutare rapidă între vizualizarea Restaurantelor și cea a Parcurilor & Zonelor Verzi.
+  - Comutator dinamic de moduri în interfață: comutare rapidă între vizualizarea Restaurantelor, a Parcurilor și a Bisericilor.
+
+- ⛪ **Biserici & Lăcașuri de Cult (Motor WebAssembly + Adaptare Android)**:
+  - Motor de calcul scris în **WebAssembly 1.0 MVP** (`web/wasm/churches_engine.wat` -> `web/public/wasm/churches_engine.wasm`) cu zero dependențe externe.
+  - **10 Lăcașuri & Repere Cartografiate**: Biserica „Sfântul Teodor Tiron” (1786/1818), Ansamblul „Sf. Împărați Constantin și Elena” – Serdăreasa (`TR-II-a-B-14430`), „Adormirea Maicii Domnului” (`TR-II-m-B-14425`), „Sf. Cuvioasa Parascheva” – Sfânta Vineri (`TR-II-m-B-14442`), „Sf. Spiridon și Sfinții Apostoli” (1708/1841), „Sf. Ilie” (1804/1833), „Sf. Ioan Botezătorul” (1842–1845), „Sfânta Cruce” (1848–1860), „Sfânta Treime” și Vatra Medievală „Sf. Nicolae” (`RAN 151889.01`).
+  - **Computus Pascal & Numărătoare Hramuri în WASM**: calcul exact al Paștelui Ortodox (algoritmul Meeus) pentru determinarea automată a hramurilor mobile (*Sâmbăta Sf. Teodor* și *Sfânta Treime*).
+  - **Optimizator Traseu de Pelerinaj (Nearest-Neighbor + 2-opt TSP în WASM)**: calculează ruta pietonală minimă cu distanțe Haversine și durată estimată, afișată direct pe harta Leaflet.
+  - **Adaptare Nativă Android**: servire `application/wasm` prin `WebViewAssetLoader`, opțiune în meniul nativ (`main_menu.xml`), App Shortcuts (`shortcuts.xml`) și deep links (`rosiorimap://`), adăugare nativă în Calendar (`CalendarContract`) pentru Hram și Liturghia de duminică, navigare multi-stop și control `SwipeRefreshLayout`.
 
 ---
 
@@ -93,14 +100,21 @@ Android-RosioriMap/
 │       └── res/                  # Resurse Android (layout, teme, culori, meniuri)
 ├── web/                          # Aplicația Web & Backend
 │   ├── server.js                 # Server HTTP REST cu zero dependențe externe
-│   └── public/                   # Client Web (HTML, CSS, Vanilla JS)
+│   └── public/                   # Client Web (HTML, CSS, Vanilla JS, WebAssembly)
 │       ├── index.html            # Structura aplicației și interfeței (Portal + Submeniuri + Hartă)
 │       ├── styles.css            # Sistem de design Glassmorphism modern
-│       ├── app.js                # Logica hărții, căutării, restaurantelor, parcurilor și rezervărilor
+│       ├── app.js                # Logica hărții, căutării, restaurantelor, parcurilor, bisericilor și rezervărilor
 │       ├── config.js             # Configurații inițiale
+│       ├── wasm/
+│       │   ├── churches-wasm.js  # Punte JavaScript <-> WebAssembly pentru biserici & pelerinaj
+│       │   └── churches_engine.wasm # Modul binar WebAssembly 1.0 MVP
 │       └── data/
 │           ├── restaurants.json  # Baza de date cu restaurantele locale
-│           └── parks.json        # Baza de date cu parcuri, pădure, agrement, ștrand și bâlci
+│           ├── parks.json        # Baza de date cu parcuri, pădure, agrement, ștrand și bâlci
+│           └── churches.json     # Baza de date cu bisericile, monumentele LMI și vetrele istorice
+│   └── wasm/
+│       ├── churches_engine.wat   # Sursa WebAssembly Text Format (WASM 1.0 MVP)
+│       └── wat_compiler.py       # Compilator WAT -> WASM fără dependențe externe
 ├── .github/
 │   ├── scripts/
 │   │   └── generate_release_email.py # Generator HTML responsive pentru notificări de release
